@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- O .csproj é o pom.xml/package.json daqui: declara o alvo (.NET 8 LTS)
+       e as dependências, que o NuGet baixa e fixa no restore. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DigitalStore.Api</RootNamespace>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- EF Core + SQLite: o JPA/Hibernate daqui, com banco em arquivo
+         pra rodar sem instalar servidor de banco. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <!-- Autenticação JWT oficial (o JJWT + Spring Security da API Java). -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.11" />
+    <!-- Swagger/OpenAPI gerado do código (o springdoc da API Java). -->
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+    <!-- Hash de senha BCrypt, mesmo algoritmo da API Java. -->
+    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+  </ItemGroup>
+
+</Project>

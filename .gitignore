@@ -1,0 +1,10 @@
+# Saída de build do .NET (o target/ do Maven)
+bin/
+obj/
+# Banco SQLite local de desenvolvimento
+*.db
+*.db-shm
+*.db-wal
+# IDEs
+.vs/
+.idea/
