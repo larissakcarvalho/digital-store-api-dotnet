@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 // Program.cs é o ponto de entrada — o DigitalStoreApplication + as
 // configurações do Spring, num arquivo só. O ASP.NET Core monta tudo
@@ -34,8 +34,14 @@ builder.Services
         opcoes.MapInboundClaims = false;
         opcoes.TokenValidationParameters = new TokenValidationParameters
         {
-            ValidateIssuer = false,
-            ValidateAudience = false,
+            // Emissor e audiência conferidos (o token é emitido com os
+            // mesmos valores no ServicoDeToken) e relógio com folga curta:
+            // token de outro serviço com a mesma chave não entra aqui.
+            ValidateIssuer = true,
+            ValidIssuer = ServicoDeToken.Emissor,
+            ValidateAudience = true,
+            ValidAudience = ServicoDeToken.Audiencia,
+            ClockSkew = TimeSpan.FromMinutes(1),
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = servicoDeToken.Chave,
@@ -59,10 +65,17 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
-// CORS liberado pro front Angular consumir trocando só a URL base —
-// a API Java não liberava e precisava de proxy; aqui a troca é direta.
+// CORS por allowlist (CORS_ORIGENS, separadas por vírgula): só as
+// origens listadas leem as respostas no navegador. Sem a variável, só o
+// front Angular local. Nunca AllowAnyOrigin: qualquer site chamaria a
+// API do navegador da visitante e leria as respostas.
+var origensPermitidas = (builder.Configuration["CORS_ORIGENS"]
+        ?? "http://localhost:4200")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 builder.Services.AddCors(opcoes => opcoes.AddDefaultPolicy(politica =>
-    politica.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+    politica.WithOrigins(origensPermitidas)
+        .WithHeaders("Authorization", "Content-Type")
+        .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")));
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(opcoes =>
@@ -104,15 +117,10 @@ builder.Services.AddSwaggerGen(opcoes =>
         In = ParameterLocation.Header,
         Description = "Cole o token devolvido por POST /auth/login"
     });
-    opcoes.AddSecurityRequirement(new OpenApiSecurityRequirement
+    // No Swashbuckle novo a referência ao esquema é por nome + documento.
+    opcoes.AddSecurityRequirement(documento => new OpenApiSecurityRequirement
     {
-        [new OpenApiSecurityScheme
-        {
-            Reference = new OpenApiReference
-            {
-                Type = ReferenceType.SecurityScheme, Id = "Bearer"
-            }
-        }] = Array.Empty<string>()
+        [new OpenApiSecuritySchemeReference("Bearer", documento)] = []
     });
 });
 
@@ -121,10 +129,33 @@ var app = builder.Build();
 // Seed dos 8 produtos + admin inicial, só com as tabelas vazias.
 await Semeador.SemearAsync(app.Services, app.Configuration);
 
-app.UseSwagger();
-app.UseSwaggerUI();
+// Swagger é vitrine de portfólio, mas tem chave de desligamento:
+// SWAGGER_ENABLED=false fecha; em produção o padrão já é fechado e só
+// abre se a variável disser true explicitamente.
+var swaggerHabilitado = builder.Configuration["SWAGGER_ENABLED"] is { } valor
+    ? bool.TryParse(valor, out var ligado) && ligado
+    : app.Environment.IsDevelopment();
+if (swaggerHabilitado)
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+// Fora de desenvolvimento, HTTPS é obrigatório e o HSTS ensina o
+// navegador a nem tentar HTTP de novo (atrás de proxy, o terminação TLS
+// precisa mandar X-Forwarded-Proto; sem isso, configure no provedor).
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 app.UseCors();
+// Limite de tentativas antes da autenticação: cadastro/login são
+// públicos, então é ele quem segura a força bruta.
+app.UseMiddleware<LimiteDeAutenticacao>();
 app.UseAuthentication();
+// Papel conferido no banco (não só na claim do token).
+app.UseMiddleware<ConferirPapelNoBanco>();
 app.UseAuthorization();
 app.MapControllers();
 

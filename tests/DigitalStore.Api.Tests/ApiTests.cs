@@ -79,7 +79,7 @@ public class ApiTests : IClassFixture<FabricaDeTeste>
         Assert.Equal(HttpStatusCode.Unauthorized, anonimo.StatusCode);
 
         var cadastro = await _http.PostAsJsonAsync("/auth/cadastro",
-            new { nome = "Cliente", email = "cliente@exemplo.com", senha = "123456" });
+            new { nome = "Cliente", email = "cliente@exemplo.com", senha = "12345678" });
         cadastro.EnsureSuccessStatusCode();
         var token = (await cadastro.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("token").GetString()!;
@@ -147,9 +147,9 @@ public class ApiTests : IClassFixture<FabricaDeTeste>
         Assert.Equal(HttpStatusCode.Unauthorized, errado.StatusCode);
 
         await _http.PostAsJsonAsync("/auth/cadastro",
-            new { nome = "Ana", email = "ana@exemplo.com", senha = "123456" });
+            new { nome = "Ana", email = "ana@exemplo.com", senha = "12345678" });
         var repetido = await _http.PostAsJsonAsync("/auth/cadastro",
-            new { nome = "Ana", email = "ana@exemplo.com", senha = "123456" });
+            new { nome = "Ana", email = "ana@exemplo.com", senha = "12345678" });
         Assert.Equal(HttpStatusCode.Conflict, repetido.StatusCode);
     }
 
@@ -164,5 +164,46 @@ public class ApiTests : IClassFixture<FabricaDeTeste>
         Assert.Equal("admin@exemplo.com", claims.GetProperty("sub").GetString());
         Assert.Equal("ADMIN", claims.GetProperty("papel").GetString());
         Assert.True(claims.TryGetProperty("nome", out _));
+    }
+    [Fact]
+    public async Task CadastroDevolve201EEmailEhNormalizado()
+    {
+        var cadastro = await _http.PostAsJsonAsync("/auth/cadastro",
+            new { nome = "Bia", email = "Bia@Exemplo.com", senha = "12345678" });
+        Assert.Equal(HttpStatusCode.Created, cadastro.StatusCode);
+
+        // Mesma conta com outra caixa: conflito, não conta nova.
+        var repetido = await _http.PostAsJsonAsync("/auth/cadastro",
+            new { nome = "Bia", email = "bia@exemplo.com", senha = "12345678" });
+        Assert.Equal(HttpStatusCode.Conflict, repetido.StatusCode);
+
+        // E o login funciona com qualquer caixa.
+        var login = await _http.PostAsJsonAsync("/auth/login",
+            new { email = "BIA@exemplo.com", senha = "12345678" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task CadastroComSenhaCurtaEh400()
+    {
+        var cadastro = await _http.PostAsJsonAsync("/auth/cadastro",
+            new { nome = "Caio", email = "caio@exemplo.com", senha = "1234567" });
+        Assert.Equal(HttpStatusCode.BadRequest, cadastro.StatusCode);
+    }
+
+    [Fact]
+    public async Task CorsSoLiberaOrigemDaAllowlist()
+    {
+        using var pedido = new HttpRequestMessage(HttpMethod.Options, "/produtos");
+        pedido.Headers.Add("Origin", "http://localhost:4200");
+        pedido.Headers.Add("Access-Control-Request-Method", "GET");
+        var liberado = await _http.SendAsync(pedido);
+        Assert.True(liberado.Headers.Contains("Access-Control-Allow-Origin"));
+
+        using var pedidoEstranho = new HttpRequestMessage(HttpMethod.Options, "/produtos");
+        pedidoEstranho.Headers.Add("Origin", "https://site-qualquer.example");
+        pedidoEstranho.Headers.Add("Access-Control-Request-Method", "GET");
+        var barrado = await _http.SendAsync(pedidoEstranho);
+        Assert.False(barrado.Headers.Contains("Access-Control-Allow-Origin"));
     }
 }

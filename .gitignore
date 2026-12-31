@@ -8,3 +8,8 @@ obj/
 # IDEs
 .vs/
 .idea/
+
+# Ambiente local (segredo não versiona; o exemplo, sim)
+.env
+.env.*
+!.env.example

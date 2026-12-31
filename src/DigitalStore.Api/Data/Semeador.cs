@@ -24,19 +24,36 @@ public static class Semeador
 
         // Admin inicial nasce de variável de ambiente, nunca de senha
         // padrão em repo público — igual à API Java.
-        var adminEmail = config["ADMIN_EMAIL"];
+        var adminEmail = config["ADMIN_EMAIL"]?.Trim().ToLowerInvariant();
         var adminSenha = config["ADMIN_SENHA"];
         if (!string.IsNullOrWhiteSpace(adminEmail)
-            && !string.IsNullOrWhiteSpace(adminSenha)
-            && !await db.Usuarios.AnyAsync(u => u.Email == adminEmail))
+            && !string.IsNullOrWhiteSpace(adminSenha))
         {
-            db.Usuarios.Add(new Usuario
+            // Senha do admin segue a política do cadastro (8 a 72 bytes):
+            // variável fraca não vira admin com senha fraca.
+            if (adminSenha.Length < 8
+                || System.Text.Encoding.UTF8.GetByteCount(adminSenha) > 72)
+                throw new InvalidOperationException(
+                    "ADMIN_SENHA precisa ter de 8 a 72 bytes");
+            // Se a conta já existe (cadastro público antes da primeira
+            // subida com as variáveis), promove a ADMIN em vez de pular e
+            // ninguém virar admin. A senha gravada não é trocada aqui.
+            var existente = await db.Usuarios
+                .FirstOrDefaultAsync(u => u.Email == adminEmail);
+            if (existente is null)
             {
-                Nome = "Admin",
-                Email = adminEmail,
-                SenhaHash = BCrypt.Net.BCrypt.HashPassword(adminSenha),
-                Papel = Papel.ADMIN
-            });
+                db.Usuarios.Add(new Usuario
+                {
+                    Nome = "Admin",
+                    Email = adminEmail,
+                    SenhaHash = BCrypt.Net.BCrypt.HashPassword(adminSenha),
+                    Papel = Papel.ADMIN
+                });
+            }
+            else if (existente.Papel != Papel.ADMIN)
+            {
+                existente.Papel = Papel.ADMIN;
+            }
             await db.SaveChangesAsync();
         }
     }
@@ -48,22 +65,22 @@ public static class Semeador
         new() { Nome = "Tênis Urban Classic", Slug = "tenis-urban-classic",
             Descricao = "O clássico que acompanha qualquer caminho.",
             Preco = 399.90m, PrecoComDesconto = 299.90m, Estoque = 20,
-            Imagem = "/produc-image-4.jpeg",
+            Imagem = "https://frontend-projeto-scne.vercel.app/produc-image-4.jpeg",
             Tamanhos = new() { "38", "39", "40", "41", "42", "43" } },
         new() { Nome = "Tênis Runner Pro", Slug = "tenis-runner-pro",
             Descricao = "Leveza e resposta a cada passo.",
             Preco = 529.90m, PrecoComDesconto = 449.90m, Estoque = 18,
-            Imagem = "/home-slide-8.jpeg",
+            Imagem = "https://frontend-projeto-scne.vercel.app/home-slide-8.jpeg",
             Tamanhos = new() { "37", "38", "39", "40", "41", "42" } },
         new() { Nome = "Tênis Street Low", Slug = "tenis-street-low",
             Descricao = "Design urbano para qualquer ocasião.",
             Preco = 329.90m, PrecoComDesconto = 0m, Estoque = 12,
-            Imagem = "/produc-image-2.jpeg",
+            Imagem = "https://frontend-projeto-scne.vercel.app/produc-image-2.jpeg",
             Tamanhos = new() { "38", "39", "40", "41", "42", "43" } },
         new() { Nome = "Tênis Air Motion", Slug = "tenis-air-motion",
             Descricao = "Amortecimento macio para ir mais longe.",
             Preco = 449.90m, PrecoComDesconto = 379.90m, Estoque = 15,
-            Imagem = "/produc-image-5.jpeg",
+            Imagem = "https://frontend-projeto-scne.vercel.app/produc-image-5.jpeg",
             Tamanhos = new() { "37", "38", "39", "40", "41", "42" } },
         new() { Nome = "Camiseta Essential", Slug = "camiseta-essential",
             Descricao = "Toque macio e caimento confortável.",
@@ -83,7 +100,7 @@ public static class Semeador
         new() { Nome = "Tênis Court Retro", Slug = "tenis-court-retro",
             Descricao = "Silhueta retrô com conforto de hoje.",
             Preco = 349.90m, PrecoComDesconto = 0m, Estoque = 14,
-            Imagem = "/produc-image-1.jpeg",
+            Imagem = "https://frontend-projeto-scne.vercel.app/produc-image-1.jpeg",
             Tamanhos = new() { "38", "39", "40", "41", "42", "43" } },
     };
 }

@@ -37,11 +37,21 @@ Etapa .NET concluída — API completa no escopo combinado:
   configuração pra outro banco). Slug e e-mail têm índice único.
 - Na primeira subida, com a tabela vazia, o catálogo é semeado com os mesmos
   8 produtos de exemplo das outras versões. Banco populado nunca é sobrescrito.
-- **CORS liberado** pra o front Angular apontar direto pra cá trocando só a
-  URL base (a API Java não liberava e precisava do proxy de desenvolvimento).
+- **CORS por allowlist** (`CORS_ORIGENS`, separadas por vírgula; padrão só o
+  front Angular local) pra o front apontar direto pra cá trocando só a URL
+  base — nunca para qualquer origem.
+- **Endurecimento de autenticação**: limite de tentativas em
+  `/auth/cadastro|login` (por IP e, no login, por conta — 429 com
+  `Retry-After`), senha de 8 a 72 bytes, e-mail normalizado, login com
+  tempo equalizado, papel conferido no banco a cada requisição, JWT com
+  emissor/audiência e validade com teto de 7 dias. Cadastro devolve 201,
+  igual à API Java.
 - **Documentação Swagger/OpenAPI** gerada do código (Swashbuckle): interface
   em `/swagger` (com botão Authorize pro JWT) e contrato em
-  `/swagger/v1/swagger.json`.
+  `/swagger/v1/swagger.json`. Em produção nasce fechada
+  (`SWAGGER_ENABLED=true` reabre); fora de desenvolvimento, HTTPS/HSTS são
+  obrigatórios e `AllowedHosts` precisa do domínio real (ver
+  `.env.example`).
 - Testes de integração com xUnit + `WebApplicationFactory` (a API inteira em
   memória, SQLite temporário): catálogo semeado, 404 padronizado, porta
   fechada pra anônimo (401) e cliente (403), CRUD de admin com validação,
@@ -49,7 +59,7 @@ Etapa .NET concluída — API completa no escopo combinado:
 
 ## Como rodar
 
-Pré-requisito: **.NET SDK 8**.
+Pré-requisito: **.NET SDK 10**.
 
 ```bash
 export JWT_SECRET="um-segredo-com-mais-de-32-caracteres"

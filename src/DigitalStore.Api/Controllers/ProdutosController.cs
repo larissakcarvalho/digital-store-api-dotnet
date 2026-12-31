@@ -43,6 +43,7 @@ public class ProdutosController : ControllerBase
         if (await _db.Produtos.AnyAsync(p => p.Slug == dados.Slug))
             return Erro(409, $"Já existe produto com o slug '{dados.Slug}'");
         if (DescontoInvalido(dados)) return ErroDesconto();
+        if (TamanhoInvalido(dados)) return ErroTamanhos();
 
         var produto = new Produto();
         Aplicar(dados, produto);
@@ -63,6 +64,7 @@ public class ProdutosController : ControllerBase
         if (await _db.Produtos.AnyAsync(p => p.Slug == dados.Slug && p.Id != id))
             return Erro(409, $"Já existe produto com o slug '{dados.Slug}'");
         if (DescontoInvalido(dados)) return ErroDesconto();
+        if (TamanhoInvalido(dados)) return ErroTamanhos();
 
         // Entidade rastreada pelo EF: mudar as propriedades e salvar grava
         // no SaveChanges — o dirty checking do Hibernate, com outro nome.
@@ -87,6 +89,15 @@ public class ProdutosController : ControllerBase
     // precisa ser menor que o preço — mesma regra do serviço Java.
     private static bool DescontoInvalido(ProdutoRequisicao d) =>
         d.PrecoComDesconto > 0 && d.PrecoComDesconto >= d.Preco;
+
+    // Cada tamanho da grade é curto (ex.: "GG", "42"): item gigante ou
+    // vazio é dado inválido, igual ao teto da API Java.
+    private static bool TamanhoInvalido(ProdutoRequisicao d) =>
+        (d.Tamanhos ?? new List<string>())
+            .Any(t => string.IsNullOrWhiteSpace(t) || t.Length > 10);
+
+    private ActionResult ErroTamanhos() =>
+        Erro(400, "tamanhos deve ter itens de no máximo 10 caracteres");
 
     private ActionResult ErroDesconto() =>
         Erro(400, "precoComDesconto deve ser menor que o preco");
