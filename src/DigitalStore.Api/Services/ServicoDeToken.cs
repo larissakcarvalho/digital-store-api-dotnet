@@ -13,7 +13,13 @@ namespace DigitalStore.Api.Services;
 // front Angular lê exatamente essas três pra montar a sessão.
 public class ServicoDeToken
 {
+    // Emissor/audiência fixos desta API, conferidos na validação
+    // (Program.cs): token emitido por outro serviço não vale aqui.
+    public const string Emissor = "digital-store-api-dotnet";
+    public const string Audiencia = "digital-store-front";
+
     private readonly SymmetricSecurityKey _chave;
+    private readonly int _validadeHoras;
 
     public ServicoDeToken(IConfiguration config)
     {
@@ -25,6 +31,14 @@ public class ServicoDeToken
             throw new InvalidOperationException(
                 "JWT_SECRET precisa ter pelo menos 32 caracteres (defina a variável de ambiente)");
         _chave = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(segredo));
+        // Validade configurável com teto de 7 dias (JWT_VALIDADE_HORAS):
+        // valor absurdo viraria token quase eterno.
+        _validadeHoras = int.TryParse(config["JWT_VALIDADE_HORAS"], out var horas)
+            ? horas
+            : 24;
+        if (_validadeHoras < 1 || _validadeHoras > 7 * 24)
+            throw new InvalidOperationException(
+                "JWT_VALIDADE_HORAS precisa ficar entre 1 e 168 (7 dias)");
     }
 
     // Chave exposta pra configuração de validação no Program.cs.
@@ -40,8 +54,10 @@ public class ServicoDeToken
             new Claim("papel", usuario.Papel.ToString()),
         };
         var token = new JwtSecurityToken(
+            issuer: Emissor,
+            audience: Audiencia,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(24),
+            expires: DateTime.UtcNow.AddHours(_validadeHoras),
             signingCredentials: new SigningCredentials(_chave, SecurityAlgorithms.HmacSha256));
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

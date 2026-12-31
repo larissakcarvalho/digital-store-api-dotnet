@@ -57,27 +57,41 @@ public class ProdutoRequisicao
         ErrorMessage = "precoComDesconto não pode ser negativo")]
     public decimal PrecoComDesconto { get; set; }
 
-    [Range(0, int.MaxValue, ErrorMessage = "estoque não pode ser negativo")]
+    [Range(0, 1_000_000, ErrorMessage = "estoque deve ficar entre 0 e 1000000")]
     public int Estoque { get; set; }
 
+    // Imagem é URL https ou caminho local de imagem — nada de http,
+    // esquema estranho (javascript:, data:) ou credencial embutida.
+    [StringLength(500, ErrorMessage = "imagem deve ter no máximo 500 caracteres")]
+    [RegularExpression(@"^(https://[^\s@]+|/[A-Za-z0-9._/-]+\.(jpeg|jpg|png|webp|svg))$",
+        ErrorMessage = "imagem deve ser URL https ou caminho local de imagem")]
     public string? Imagem { get; set; }
 
+    // Grade com teto de itens; o teto por item é conferido no controller
+    // (anotação de coleção não alcança cada elemento).
+    [MaxLength(20, ErrorMessage = "tamanhos deve ter no máximo 20 itens")]
     public List<string> Tamanhos { get; set; } = new();
 }
 
-/// <summary>Dados do cadastro. Senha com mínimo de 6, igual à loja atual.</summary>
+/// <summary>
+/// Dados do cadastro. Senha de 8 a 72 caracteres: o BCrypt ignora o que
+/// passa de 72 bytes (o teto em bytes é conferido no controller, porque
+/// acento ocupa 2 bytes). Nome/e-mail com teto para estouro virar 400.
+/// </summary>
 public class CadastroRequisicao
 {
     [Required(ErrorMessage = "nome é obrigatório")]
+    [StringLength(120, ErrorMessage = "nome deve ter no máximo 120 caracteres")]
     public string Nome { get; set; } = "";
 
     [Required(ErrorMessage = "e-mail é obrigatório")]
     [EmailAddress(ErrorMessage = "e-mail inválido")]
+    [StringLength(255, ErrorMessage = "e-mail deve ter no máximo 255 caracteres")]
     public string Email { get; set; } = "";
 
     [Required(ErrorMessage = "senha é obrigatória")]
-    [StringLength(100, MinimumLength = 6,
-        ErrorMessage = "senha precisa de pelo menos 6 caracteres")]
+    [StringLength(72, MinimumLength = 8,
+        ErrorMessage = "senha precisa ter de 8 a 72 caracteres")]
     public string Senha { get; set; } = "";
 }
 
@@ -86,9 +100,13 @@ public class LoginRequisicao
 {
     [Required(ErrorMessage = "e-mail é obrigatório")]
     [EmailAddress(ErrorMessage = "e-mail inválido")]
+    [StringLength(255, ErrorMessage = "e-mail deve ter no máximo 255 caracteres")]
     public string Email { get; set; } = "";
 
+    // Sem mínimo no login (senha antiga curta ainda entra), mas com o
+    // mesmo teto de 72: acima disso nunca é a senha cadastrada.
     [Required(ErrorMessage = "senha é obrigatória")]
+    [StringLength(72, ErrorMessage = "senha deve ter no máximo 72 caracteres")]
     public string Senha { get; set; } = "";
 }
 
