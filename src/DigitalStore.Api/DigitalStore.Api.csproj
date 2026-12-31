@@ -20,7 +20,7 @@
     <!-- Autenticação JWT oficial (o JJWT + Spring Security da API Java). -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!-- Swagger/OpenAPI gerado do código (o springdoc da API Java). -->
-    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     <!-- Transitivo do JWT fixado direto: a versão que vinha por baixo
          tinha advisory de severidade alta (NU1903). -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
